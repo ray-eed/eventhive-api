@@ -2,4 +2,3 @@
 .env.example
 node_modules/
 dist/
-package-lock.json
