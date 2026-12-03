@@ -5,6 +5,7 @@ import {
   assertJsonObject,
   parsePositiveIntId,
   throwIfValidationErrors,
+  validatePositiveInt32,
 } from "../../utils/validation";
 import type { ICreateBookingPayload } from "./booking.interface";
 import { bookingService } from "./booking.service";
@@ -13,41 +14,27 @@ const validateCreateBookingBody = (rawBody: unknown): ICreateBookingPayload => {
   const body = assertJsonObject(rawBody);
   const errors: ValidationErrorDetail[] = [];
 
-  const { event_id, tickets_booked } = body;
-
-  if (
-    typeof event_id !== "number" ||
-    !Number.isInteger(event_id) ||
-    event_id <= 0
-  ) {
-    errors.push({
-      field: "event_id",
-      message: "event_id must be a positive integer",
-    });
-  }
-
-  if (
-    typeof tickets_booked !== "number" ||
-    !Number.isInteger(tickets_booked) ||
-    tickets_booked <= 0
-  ) {
-    errors.push({
-      field: "tickets_booked",
-      message: "Must be at least 1",
-    });
-  }
+  const eventId = validatePositiveInt32(
+    body.event_id,
+    "event_id",
+    errors,
+    "event_id must be a positive integer"
+  );
+  const ticketsBooked = validatePositiveInt32(
+    body.tickets_booked,
+    "tickets_booked",
+    errors,
+    "Must be at least 1"
+  );
 
   throwIfValidationErrors(errors);
 
   return {
-    event_id: event_id as number,
-    tickets_booked: tickets_booked as number,
+    event_id: eventId!,
+    tickets_booked: ticketsBooked!,
   };
 };
 
-/**
- * POST /api/v1/bookings
- */
 const createBooking = async (req: Request, res: Response): Promise<void> => {
   const input = validateCreateBookingBody(req.body);
   const result = await bookingService.createBookingIntoDB(req.user!.id, input);
@@ -60,9 +47,6 @@ const createBooking = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
-/**
- * GET /api/v1/bookings
- */
 const getUserBookings = async (req: Request, res: Response): Promise<void> => {
   const result = await bookingService.getUserBookingsFromDB(req.user!.id);
 
@@ -74,9 +58,6 @@ const getUserBookings = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
-/**
- * PATCH /api/v1/bookings/:id/cancel
- */
 const cancelBooking = async (req: Request, res: Response): Promise<void> => {
   const bookingId = parsePositiveIntId(req.params.id);
   const result = await bookingService.cancelBookingFromDB(

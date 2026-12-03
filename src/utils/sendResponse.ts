@@ -7,9 +7,6 @@ type TResponse<T> = {
   data?: T;
 };
 
-/**
- * Sends a standardized JSON API response matching the EventHive response contract.
- */
 const sendResponse = <T>(res: Response, payload: TResponse<T>): void => {
   const body: {
     success: boolean;

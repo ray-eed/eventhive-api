@@ -2,9 +2,11 @@ import type { Request, Response } from "express";
 import { AppError, type ValidationErrorDetail } from "../../utils/AppError";
 import sendResponse from "../../utils/sendResponse";
 import {
+  MAX_NUMERIC_10_2_CENTS,
   assertJsonObject,
   parsePositiveIntId,
   throwIfValidationErrors,
+  validatePositiveInt32,
 } from "../../utils/validation";
 import type {
   ICreateEventPayload,
@@ -33,6 +35,9 @@ const validateNonEmptyString = (
   return trimmed;
 };
 
+const ISO_DATE_REGEX =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:[Zz]|[+-]\d{2}:\d{2})?)?$/;
+
 const validateDateField = (
   value: unknown,
   errors: ValidationErrorDetail[]
@@ -41,7 +46,38 @@ const validateDateField = (
     errors.push({ field: "date", message: "date is required" });
     return undefined;
   }
-  const timestamp = Date.parse(value);
+
+  const trimmed = value.trim();
+  const match = ISO_DATE_REGEX.exec(trimmed);
+  if (!match) {
+    errors.push({ field: "date", message: "date must be a valid ISO date" });
+    return undefined;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const utcCheck = new Date(Date.UTC(year, month - 1, day));
+  if (
+    utcCheck.getUTCFullYear() !== year ||
+    utcCheck.getUTCMonth() !== month - 1 ||
+    utcCheck.getUTCDate() !== day
+  ) {
+    errors.push({ field: "date", message: "date must be a valid ISO date" });
+    return undefined;
+  }
+
+  if (match[4] !== undefined) {
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = match[6] !== undefined ? Number(match[6]) : 0;
+    if (hour > 23 || minute > 59 || second > 59) {
+      errors.push({ field: "date", message: "date must be a valid ISO date" });
+      return undefined;
+    }
+  }
+
+  const timestamp = Date.parse(trimmed);
   if (Number.isNaN(timestamp)) {
     errors.push({ field: "date", message: "date must be a valid ISO date" });
     return undefined;
@@ -53,24 +89,27 @@ const validateTotalSeats = (
   value: unknown,
   errors: ValidationErrorDetail[]
 ): number | undefined => {
-  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
-    errors.push({
-      field: "total_seats",
-      message: "total_seats must be a positive integer",
-    });
-    return undefined;
-  }
-  return value;
+  return validatePositiveInt32(
+    value,
+    "total_seats",
+    errors,
+    "total_seats must be a positive integer"
+  );
 };
 
 const validatePrice = (
   value: unknown,
   errors: ValidationErrorDetail[]
 ): number | undefined => {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0 ||
+    Math.round(value * 100) > MAX_NUMERIC_10_2_CENTS
+  ) {
     errors.push({
       field: "price",
-      message: "price must be a non-negative number",
+      message: "price must be a non-negative number up to 99999999.99",
     });
     return undefined;
   }
@@ -165,9 +204,6 @@ const validateUpdateEventBody = (rawBody: unknown): IUpdateEventPayload => {
   return updateData;
 };
 
-/**
- * POST /api/v1/events
- */
 const createEvent = async (req: Request, res: Response): Promise<void> => {
   const input = validateCreateEventBody(req.body);
   const result = await eventService.createEventIntoDB(req.user!.id, input);
@@ -180,9 +216,6 @@ const createEvent = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
-/**
- * GET /api/v1/events
- */
 const getAllEvents = async (req: Request, res: Response): Promise<void> => {
   const search =
     typeof req.query.search === "string" ? req.query.search : undefined;
@@ -196,9 +229,6 @@ const getAllEvents = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
-/**
- * GET /api/v1/events/:id
- */
 const getSingleEvent = async (req: Request, res: Response): Promise<void> => {
   const eventId = parsePositiveIntId(req.params.id);
   const result = await eventService.getSingleEventFromDB(eventId);
@@ -211,9 +241,6 @@ const getSingleEvent = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
-/**
- * PATCH /api/v1/events/:id
- */
 const updateEvent = async (req: Request, res: Response): Promise<void> => {
   const eventId = parsePositiveIntId(req.params.id);
   const result = await eventService.updateEventIntoDB(eventId, req.user!, () =>
@@ -228,9 +255,6 @@ const updateEvent = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
-/**
- * DELETE /api/v1/events/:id
- */
 const deleteEvent = async (req: Request, res: Response): Promise<void> => {
   const eventId = parsePositiveIntId(req.params.id);
   await eventService.deleteEventFromDB(eventId, req.user!);

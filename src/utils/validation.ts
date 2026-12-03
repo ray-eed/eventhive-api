@@ -1,8 +1,8 @@
 import { AppError, type ValidationErrorDetail } from "./AppError";
 
-/**
- * Parses a route parameter (e.g., :id) as a positive integer or throws 400.
- */
+export const MAX_PG_INT = 2_147_483_647;
+export const MAX_NUMERIC_10_2_CENTS = 9_999_999_999;
+
 export const parsePositiveIntId = (
   rawId: string | string[] | undefined,
   fieldName = "id"
@@ -14,7 +14,7 @@ export const parsePositiveIntId = (
   }
 
   const parsed = Number(rawId);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+  if (!Number.isSafeInteger(parsed) || parsed <= 0 || parsed > MAX_PG_INT) {
     throw new AppError(400, "Validation Error", [
       { field: fieldName, message: "Must be a valid positive integer" },
     ]);
@@ -23,9 +23,24 @@ export const parsePositiveIntId = (
   return parsed;
 };
 
-/**
- * Ensures the request body is a plain JSON object or throws 400.
- */
+export const validatePositiveInt32 = (
+  value: unknown,
+  field: string,
+  errors: ValidationErrorDetail[],
+  message: string
+): number | undefined => {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value <= 0 ||
+    value > MAX_PG_INT
+  ) {
+    errors.push({ field, message });
+    return undefined;
+  }
+  return value;
+};
+
 export const assertJsonObject = (body: unknown): Record<string, unknown> => {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new AppError(400, "Validation Error", [
@@ -35,9 +50,6 @@ export const assertJsonObject = (body: unknown): Record<string, unknown> => {
   return body as Record<string, unknown>;
 };
 
-/**
- * Throws a structured 400 Validation Error when one or more fields fail validation.
- */
 export const throwIfValidationErrors = (
   errors: ValidationErrorDetail[]
 ): void => {

@@ -100,9 +100,6 @@ const validateLoginBody = (rawBody: unknown): ILoginPayload => {
   };
 };
 
-/**
- * POST /api/v1/auth/signup
- */
 const signupUser = async (req: Request, res: Response): Promise<void> => {
   const input = validateSignupBody(req.body);
   const result = await authService.registerUserIntoDB(input);
@@ -115,9 +112,6 @@ const signupUser = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
-/**
- * POST /api/v1/auth/login
- */
 const loginUser = async (req: Request, res: Response): Promise<void> => {
   const input = validateLoginBody(req.body);
   const result = await authService.loginUserIntoDB(input);

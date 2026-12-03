@@ -14,7 +14,6 @@ const extractToken = (authHeader: string | undefined): string | null => {
     return null;
   }
 
-  // Accept both "Bearer <JWT_TOKEN>" and raw "<JWT_TOKEN>" headers.
   if (trimmed.toLowerCase().startsWith("bearer ")) {
     const token = trimmed.slice(7).trim();
     return token.length > 0 ? token : null;
@@ -27,9 +26,6 @@ const extractToken = (authHeader: string | undefined): string | null => {
   return trimmed;
 };
 
-/**
- * Authenticates the request using a JWT and enforces optional role-based access control.
- */
 const auth = (...roles: Role[]) => {
   return (req: Request, _res: Response, next: NextFunction): void => {
     const token = extractToken(req.headers.authorization);

@@ -16,9 +16,6 @@ interface IUserRow extends ISafeUser {
 
 const SALT_ROUNDS = 10;
 
-/**
- * Registers a new user with a hashed password and returns the public user record.
- */
 const registerUserIntoDB = async (
   payload: ISignupPayload
 ): Promise<ISafeUser> => {
@@ -62,9 +59,6 @@ const registerUserIntoDB = async (
   }
 };
 
-/**
- * Authenticates a user by email and password and issues a signed JWT.
- */
 const loginUserIntoDB = async (
   payload: ILoginPayload
 ): Promise<ILoginResult> => {

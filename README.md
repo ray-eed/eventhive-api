@@ -4,8 +4,8 @@ A modular backend API for **EventHive** — an event management and ticket booki
 
 ## Live Deployment & Links
 
-- **Live API URL:** `<add your deployed URL here>`
-- **Interview Video:** `<add your Google Drive / YouTube Unlisted link here>`
+- **Live API URL:** `https://eventhive-api-liart.vercel.app/`
+- **Interview Video:** `https://drive.google.com/drive/folders/1EGF_OWAK8mopynhq-NGuT7B0-Dpyl-4c?usp=sharing`
 
 ## Tech Stack
 

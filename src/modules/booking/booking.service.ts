@@ -1,5 +1,6 @@
 import { pool } from "../../config/db";
 import { AppError } from "../../utils/AppError";
+import { MAX_NUMERIC_10_2_CENTS } from "../../utils/validation";
 import type {
   BookingStatus,
   IBookingRecord,
@@ -36,10 +37,6 @@ interface ICancelBookingLockRow {
   event_date: Date;
 }
 
-/**
- * Books tickets for an event inside a transaction, validating ownership,
- * event schedule, and available seat inventory.
- */
 const createBookingIntoDB = async (
   attendeeId: number,
   payload: ICreateBookingPayload
@@ -82,12 +79,18 @@ const createBookingIntoDB = async (
       throw new AppError(400, "Insufficient available seats for this event");
     }
 
-    // Compute exact 2-decimal total in integer cents to avoid float drift.
     const priceInCents = Math.round(Number(event.price) * 100);
-    const totalPrice = (
-      (priceInCents * payload.tickets_booked) /
-      100
-    ).toFixed(2);
+    const totalPriceInCents = priceInCents * payload.tickets_booked;
+    if (
+      !Number.isSafeInteger(totalPriceInCents) ||
+      totalPriceInCents > MAX_NUMERIC_10_2_CENTS
+    ) {
+      throw new AppError(
+        400,
+        "Total booking price exceeds maximum allowed amount"
+      );
+    }
+    const totalPrice = (totalPriceInCents / 100).toFixed(2);
 
     await client.query(
       `
@@ -123,9 +126,6 @@ const createBookingIntoDB = async (
   }
 };
 
-/**
- * Retrieves all bookings belonging to the authenticated user, newest first.
- */
 const getUserBookingsFromDB = async (
   userId: number
 ): Promise<IUserBookingItem[]> => {
@@ -164,9 +164,6 @@ const getUserBookingsFromDB = async (
   }));
 };
 
-/**
- * Cancels a booking owned by the authenticated user and restores seats to the event.
- */
 const cancelBookingFromDB = async (
   bookingId: number,
   userId: number

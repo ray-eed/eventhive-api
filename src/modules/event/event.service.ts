@@ -21,9 +21,6 @@ const EVENT_COLUMNS = `
   created_at, updated_at
 `;
 
-/**
- * Creates a new event owned by the authenticated organizer.
- */
 const createEventIntoDB = async (
   organizerId: number,
   payload: ICreateEventPayload
@@ -56,19 +53,17 @@ const createEventIntoDB = async (
   return event;
 };
 
-/**
- * Lists all events, optionally filtering by case-insensitive title/description match.
- */
 const getAllEventsFromDB = async (
   search?: string
 ): Promise<IEventRecord[]> => {
   if (search && search.trim().length > 0) {
-    const pattern = `%${search.trim()}%`;
+    const escapedSearch = search.trim().replace(/[\\%_]/g, "\\$&");
+    const pattern = `%${escapedSearch}%`;
     const result = await pool.query<IEventRecord>(
       `
         SELECT ${EVENT_COLUMNS}
         FROM events
-        WHERE title ILIKE $1 OR description ILIKE $1
+        WHERE title ILIKE $1 ESCAPE '\\' OR description ILIKE $1 ESCAPE '\\'
         ORDER BY created_at DESC, id DESC
       `,
       [pattern]
@@ -86,9 +81,6 @@ const getAllEventsFromDB = async (
   return result.rows;
 };
 
-/**
- * Retrieves a single event by ID along with its organizer's public details.
- */
 const getSingleEventFromDB = async (
   eventId: number
 ): Promise<IEventWithOrganizer> => {
@@ -135,10 +127,6 @@ const getSingleEventFromDB = async (
   };
 };
 
-/**
- * Updates an event owned by the authenticated organizer, recalculating available_seats
- * when total_seats changes.
- */
 const updateEventIntoDB = async (
   eventId: number,
   user: JwtUserPayload,
@@ -238,9 +226,6 @@ const updateEventIntoDB = async (
   }
 };
 
-/**
- * Deletes an event owned by the authenticated organizer when no confirmed bookings exist.
- */
 const deleteEventFromDB = async (
   eventId: number,
   user: JwtUserPayload

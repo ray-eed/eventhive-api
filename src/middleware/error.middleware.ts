@@ -1,10 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../utils/AppError";
 
-/**
- * Centralized Express error handler. Formats AppError, JSON parse errors,
- * and unexpected failures without leaking stack traces or raw SQL errors.
- */
 export const errorHandler = (
   err: unknown,
   _req: Request,
